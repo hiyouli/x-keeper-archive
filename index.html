@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Keeper Archive</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        #app {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.5em;
+            padding: 50px;
+        }
+
+        .error {
+            background: #ff4444;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .masonry {
+            column-count: 3;
+            column-gap: 20px;
+        }
+
+        @media (max-width: 1024px) {
+            .masonry {
+                column-count: 2;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .masonry {
+                column-count: 1;
+            }
+        }
+
+        .tweet-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            break-inside: avoid;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .tweet-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .tweet-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            margin-right: 12px;
+        }
+
+        .user-info {
+            flex: 1;
+        }
+
+        .user-name {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #14171a;
+        }
+
+        .user-handle {
+            color: #657786;
+            font-size: 0.9em;
+        }
+
+        .tweet-text {
+            font-size: 1em;
+            line-height: 1.5;
+            color: #14171a;
+            margin-bottom: 15px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .tweet-media {
+            margin-bottom: 15px;
+        }
+
+        .tweet-media img,
+        .tweet-media video {
+            width: 100%;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .tweet-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #657786;
+            font-size: 0.85em;
+            padding-top: 10px;
+            border-top: 1px solid #e1e8ed;
+        }
+
+        .tweet-date {
+            font-style: italic;
+        }
+
+        .tweet-link {
+            color: #1da1f2;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .tweet-link:hover {
+            text-decoration: underline;
+        }
+
+        .stats {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+
+        .stat-item {
+            flex: 1;
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div class="header">
+            <h1>📦 X-Keeper Archive</h1>
+            <p>Your saved tweets from X (Twitter)</p>
+        </div>
+
+        <div v-if="loading" class="loading">
+            Loading your archive...
+        </div>
+
+        <div v-if="error" class="error">
+            {{ error }}
+        </div>
+
+        <div v-if="!loading && !error">
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-number">{{ tweets.length }}</span>
+                    <span class="stat-label">Tweets</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number">{{ totalMedia }}</span>
+                    <span class="stat-label">Media Files</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number">{{ uniqueAuthors }}</span>
+                    <span class="stat-label">Authors</span>
+                </div>
+            </div>
+
+            <div class="masonry">
+                <div v-for="tweet in tweets" :key="tweet.id" class="tweet-card">
+                    <div class="tweet-header">
+                        <img :src="tweet.user.profile_image_url" :alt="tweet.user.name" class="avatar">
+                        <div class="user-info">
+                            <div class="user-name">{{ tweet.user.name }}</div>
+                            <div class="user-handle">@{{ tweet.user.screen_name }}</div>
+                        </div>
+                    </div>
+
+                    <div class="tweet-text">{{ tweet.full_text }}</div>
+
+                    <div v-if="tweet.media && tweet.media.length > 0" class="tweet-media">
+                        <template v-for="media in tweet.media" :key="media.id">
+                            <img v-if="media.type === 'photo'" :src="media.url" :alt="'Media ' + media.id">
+                            <video v-else-if="media.type === 'video' || media.type === 'animated_gif'" :src="media.url"
+                                controls playsinline>
+                            </video>
+                        </template>
+                    </div>
+
+                    <div class="tweet-footer">
+                        <span class="tweet-date">{{ formatDate(tweet.created_at) }}</span>
+                        <a :href="`https://twitter.com/${tweet.user.screen_name}/status/${tweet.id}`" target="_blank"
+                            class="tweet-link">
+                            View on X →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <script>
+        window.TWEET_DATA = [{"id":"1998005592594797031","full_text":"@yboker 医疗肯定是一方面原因","created_at":"Mon Dec 08 12:23:49 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1998004922122682865","full_text":"@byCanen 我觉得香港的医疗是关键因素。","created_at":"Mon Dec 08 12:21:09 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997928812194222396","full_text":"@Navalosalan 感谢支持😄","created_at":"Mon Dec 08 07:18:43 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997917089919562113","full_text":"@byCanen 謝謝分享🙏🏼","created_at":"Mon Dec 08 06:32:08 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997907836760928722","full_text":"@GzHuntone 食材品质这块香港还真是比内地更好","created_at":"Mon Dec 08 05:55:22 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997876429225370019","full_text":"@0xAxe1 是这样 所以香港人均寿命很高 \n\n而且老一辈人吃的可能还是比较清淡的饮食。","created_at":"Mon Dec 08 03:50:34 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997873509025157630","full_text":"@byCanen 高盐高糖，吃少点不就行了？😂而且盐不怕吃太多的，多喝水增加代谢。糖和油只要不是那种低质量的，都可以靠运动莱消耗掉。而且香港山很多，想爬山还是很容易的，人们也还是很爱运动的","created_at":"Mon Dec 08 03:38:57 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997868504377397483","full_text":"@0xCrypteon 是的 同样的条件带来了不方便的同时也被动让身体要更健康","created_at":"Mon Dec 08 03:19:04 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997853817526948133","full_text":"@byCanen 有點很關鍵，食物、食材大部分都是進口而非大陸的，即使那些內地產的，也是供港特供的","created_at":"Mon Dec 08 02:20:43 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997836288205131914","full_text":"@byCanen 正是因为居住面积小到夸张，他们才有动力每天出门去走动、去挤地铁，被动实现了每天一万步的运动量。 他们不是寿命长，他们是忙着逃离自己的窝。 这种“被动健身”**机制，无形中消耗了高油高糖带来的热量。","created_at":"Mon Dec 08 01:11:03 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997695010113012190","full_text":"我刚刚又查了一下数据：\n\n65岁以上独居/双老户（空巢定义）的比例，香港这几年确实在往上升，\n2020 大概 10–12%，到 2024 已经接近 14%，不能说“空巢不多”。\n\n我那条贴更多是在解释为什么现在这一代香港老人还能撑出 85+ 的人均寿命——他们年轻时的饮食、劳动强度、家庭结构跟现在不一样，早年空巢比例也没这么高。\n\n最近几年空巢老人增加，可能会影响的是下一代香港人的寿命水平，这一点还要看未来 10–20 年的数据。\n\n可以理解成：历史上多代同堂曾经是优势，但这块优势现在确实在削弱，你这个提醒很好 👍","created_at":"Sun Dec 07 15:49:40 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997688229638943084","full_text":"@byCanen “空巢老人不多”这条我就不认可了，事实上，香港空巢老人挺多的。","created_at":"Sun Dec 07 15:22:43 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997673133407703357","full_text":"@keslaoto 是的 尤其是还控烟，这个比内地强很多，公共场合很少能看到有人抽烟\n\n烟酒不碰的话，其实就显著影响健康水平了","created_at":"Sun Dec 07 14:22:44 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997672054301339664","full_text":"哈哈 我一开始也很困惑，问了ChatGPT和grok，\n\n比如人均居住面积小、居住环境差\n\n但是从另一个角度看，\n（1）往往一大家子人都住在一块，反而不容易社交孤立，一家人可以聊很多\n\n（2）需要经常走动，也被动增加了很多运动量，身体也更健康了\n\n香港的坡很多，自然增加了运动效果，\n\n我之前在重庆待了大半年，也是要经常上下坡，瘦了20斤😂","created_at":"Sun Dec 07 14:18:27 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997670656637649212","full_text":"@cai378478 哈哈 谢谢😄","created_at":"Sun Dec 07 14:12:54 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997669946273218774","full_text":"@byCanen 很有意义的观察 举一反三可以借鉴世界上各个地区的优点","created_at":"Sun Dec 07 14:10:04 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997662982688428268","full_text":"@byCanen 感觉分析的很好呀","created_at":"Sun Dec 07 13:42:24 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997662776542577090","full_text":"@meta_web3_X 哈哈哈哈 我一开始就没想明白，很关键的1个点是：\n\n人均寿命统计的是老一辈香港人的情况，老一辈算是都是中式地中海饮食了\n\n另外香港控烟做的真的很好","created_at":"Sun Dec 07 13:41:35 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997661434738520225","full_text":"@byCanen 饮食 水  干净无菌，医院好，睡眠好基本寿命就拉上来了","created_at":"Sun Dec 07 13:36:15 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997657672179466747","full_text":"@byCanen 不愧是AI","created_at":"Sun Dec 07 13:21:18 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997651845485908013","full_text":"@wangdefou_dev 是的 😄","created_at":"Sun Dec 07 12:58:09 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997643500729299242","full_text":"@byCanen 这个观察挺有意思，可以用来反观一下自己饮食和生活习惯","created_at":"Sun Dec 07 12:24:59 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997628529169891780","full_text":"我同事的闺蜜老公失业，她自己一个人艰难养家，有个两岁多的女儿。\n12月份突然怀上了，说负担不起于是打掉了，结果还没到一月份呢，说又怀上了不知道咋回事😅\n我无语但很诚恳的问我同事：他们不买套不做避孕措施吗？怀上了还能是咋回事？\n我同事：啊呀你这人……\n我：咋了他们可以做我都不能说了吗……","created_at":"Sun Dec 07 11:25:30 +0000 2025","user":{},"media":[]},{"id":"1997623897689043076","full_text":"一次超级迷幻的经历\n有一次在广州白云机场准备进休息室\n发现自己的龙腾点数用完了\n然后闲鱼上找了个卖休息室的商家\n在国航休息门口等了等\n商家让我进去刷身份证去头等舱休息区\n然后\n\n最离谱的事情发生了\n\n我的航旅纵横里面出现了一张国航广州飞上海的头等舱机票\n\n进了休息室之后大概半小时之后没了","created_at":"Sun Dec 07 11:07:05 +0000 2025","user":{},"media":[]},{"id":"1997588744954912824","full_text":"9/9｜📝 一句话总结\n把这些因素放在一起，大概是：\n\n🥗 老一辈清淡节俭的饮食底子\n\n🚭 极低的烟酒暴露\n\n🚑 能救命的公共医疗和预防体系\n\n🚶 亚热带气候 + 步行城市+被迫多运动\n\n👨‍👩‍👧‍👦 多代同住的社交缓冲（不容易完全孤立）\n\n🛡️ 高教育、高收入、公共卫生和社会保障托底\n\n加分项\u003e减分项，于是出现了：\n📈 寿命数字非常好看，\n\n但另一面也是真的：\n\n房子挤、节奏快、压力大，\n\n👉 “活得久” ≠ “活得松弛”。\n\n如果让你选：\n\n你会更想住在“寿命全球第 1、但压力和房价都爆表”的香港，\n\n还是一个“没那么长寿，但生活更松弛”的城市？","created_at":"Sun Dec 07 08:47:24 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588738063688046","full_text":"7/9｜🏠 原因五：鸽子笼带来的副作用——多代同住，社交和情绪不那么容易彻底塌\n\n人均居住面积确实小，房子挤是真实的。\n\n但对老年人有一个隐形影响：\n\n👨‍👩‍👧‍👦 很多家庭是三代同堂、至少两代同住\n\n👴 真正意义上的“空巢老人”比例不高\n\n🗣️ 每天有人一起吃饭、吐槽、吵架，情绪波动有，但很少长期“完全孤立”\n\n很多研究都强调：\n\n长期的孤独感，比很多身体危险因素更致命。\n\n香港这种“被迫挤在一起”的模式，在心理和社交层面，反而给老人多了一层保护。","created_at":"Sun Dec 07 08:47:23 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588741238477084","full_text":"8/9｜🛡️ 原因六：高教育 + 高收入 + 公共卫生 + 社会保障，把底线托得更高\n\n底层还有一整套“你旅游时看不到，但一直在运转”的东西：\n\n🎓 高教育 + 高收入 → 健康意识更强，知道要体检、控血压、控血糖\n\n🚰 公共卫生：疫苗、饮用水、食品安全、传染病控制做得不错\n\n👶 存活率：婴儿和幼儿死亡率极低，早年就没被“幼年疾病”拖垮平均寿命\n\n👷 保障：职业病/工伤也有制度托底\n\n我在街上看到一辆巴士，上面写着：\n\n「職業失聽醫唔到 齊心保護先聽到」—— 连“职业性失聪”都有专门的补偿管理局在做宣传。\n\n这些看起来很细碎，但叠加起来，就是一整套“把健康底线托住”的系统。","created_at":"Sun Dec 07 08:47:23 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[{"type":"photo","url":"https://pbs.twimg.com/media/G7jUsT4boAAZwmh.jpg","id":"1997580292455112704"}]},{"id":"1997588733525119141","full_text":"5/9｜🏥 原因三：医疗体验一般，但在“救命 + 慢病管理”上很硬\n\n大家都知道：\n⏳ 公立医院排队久\n\n💸 私立医院贵\n\n但对寿命影响最大的是两件事：\n\n1️⃣ 急症能不能第一时间救回来（心梗、中风、重外伤）\n2️⃣ 大病能不能长期有药、有随访（癌症、糖尿病、心血管）\n\n香港这两块做得不错：\n🚑 公共医疗覆盖面大、费用低，急诊和重症救治能力强\n\n👶 婴儿、孕产妇死亡率极低\n\n💊 大病有规范治疗和长期随访体系\n\n体验可以吐槽，但关键节点多数人能被救回来、拖得住，这一点直接把平均寿命拉高。","created_at":"Sun Dec 07 08:47:22 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588735781908660","full_text":"6/9｜☀️ 原因四：亚热带气候 + 公共交通 + 步行城市，日常自带运动套餐\n\n香港是亚热带气候：\n🌡️ 没有极端严寒，老人一年四季都能出门活动\n\n加上城市结构：\n🚇 地铁 + 巴士 + 小巴 + 天桥 + 楼梯\n\n🚶 很多人不开车，通勤被迫大量步行、爬坡、走楼梯\n\n👵 老人也是：公园、街市、茶楼到处跑，很少长期躺在沙发上。\n\n这套“没有健身房，但每天都在动”的模式，\n\n👉 长期对血压、血脂、血糖非常友好，也让肥胖率压在一个相对安全的水平。\n\n📌 结果就是肥胖率相对不高、心血管代谢指标整体不错，属于那种“没去健身房，但每天都在无意识锻炼”的城市。","created_at":"Sun Dec 07 08:47:22 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588728991326434","full_text":"3/9｜🥗 原因一：邪恶美食只是封面，长寿是老一辈几十年的清淡生活堆出来的\n\n现在我们看到的是：\n🧈 茶餐厅里的黄油 + 炸物 + 炼奶\n\n🍞 菠萝油、西多士、焗饭、漏奶华\n\n但撑起人均 85+ 的，是 70–90 岁那代人，他们一辈子的主旋律更接近一种 “中式地中海饮食”：\n\n🥬 年轻时长期：粥、蒸鱼、煲汤、青菜、豆制品\n\n🚫 童年物质紧张：肉少、糖少、含糖饮料几乎没有\n\n🚶 多体力劳动、多走路，肥胖率一直不高\n\n你可以把它理解成：\n👉 “中式地中海饮食 + 穷出来的自律”\n\n📌 统计算的是一代人一辈子的生活方式，不是我们现在周末吃的一块菠萝油。","created_at":"Sun Dec 07 08:47:21 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588731188965691","full_text":"4/9｜🚬 原因二：烟 + 酒一起管得很凶，干脆砍掉一大块早死风险\n\n香港几十年一直在狠治烟酒：\n\n🚭 烟税高、广告严、室内几乎全面禁烟\n\n👩 女性吸烟率极低\n\n🍺 没有那种“饭局必须拼酒”的文化，整体饮酒氛围也比很多地区轻\n\n结果是：\n📉 心梗、肺癌、中风这几类“烟酒相关早死”的占比被大幅压下去。\n\n👥 同年龄段里，“长期大烟大酒的人”基数就是少。\n\n一句话：在同等饮食条件下，少烟少酒的人就是更长寿，而香港在制度层面直接把这批人比例拉高了。","created_at":"Sun Dec 07 08:47:21 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588724969071032","full_text":"【去香港办卡转了一圈后，我才理解：为什么这个饮食高油高糖+居住拥挤的城市，人均寿命却全球第一】\n\n1/9 上个月去香港办银行卡，沿路全是：\n\n🍍 菠萝油、西多士、冻柠茶\n🥩 叉烧、烧腊、车仔面…\n\n我觉得这吃的都不健康啊，高油、高盐、高糖\n\n🏠 再加上人均居住面积小到夸张，\n\n为什么香港人均寿命这么高呢？\n\n结果一查数据：香港最新预期寿命 约 85–86 岁，常年世界第 1 梯队。 📈\n\n我直接把这个矛盾丢给 AI，结合资料整理出 6 个关键因素 👇","created_at":"Sun Dec 07 08:47:20 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1997588726931996695","full_text":"2/9｜✅ 先确认：长寿这件事是真的\n公开统计大概是： \n👨 男性 ≈ 82 岁 \n👩 女性 ≈ 88 岁 \n📊 综合 ≈ 85–86 岁（比日本 🇯🇵、新加坡 🇸🇬 还略高）\n\n疫情年份寿命确实掉过一波，2023–2024 又弹回来了。\n\n🤔 所以问题不是“香港有没有长寿”， 而是：\n\n在 高油高糖饮食+ 鸽子笼 + 高压力 的前提下，它为什么还能这么长寿？","created_at":"Sun Dec 07 08:47:20 +0000 2025","conversation_id":"1997588724969071032","user":{},"media":[]},{"id":"1995758989653803183","full_text":"INTHE X project is coming.\nStart with the Introduction Film! ⬇️","created_at":"Tue Dec 02 07:36:37 +0000 2025","conversation_id":"1995758989653803183","user":{},"media":[]},{"id":"1995746878852661673","full_text":"男人：我没看到、我不想看、我不想要 😭 https://t.co/EivWirXARx","created_at":"Tue Dec 02 06:48:29 +0000 2025","user":{},"media":[{"type":"video","url":"https://video.twimg.com/amplify_video/1995746757050073088/vid/avc1/1080x1920/EnKPJGGo61IqVggA.mp4?tag=21","id":"1995746757050073088","video_info":{"bitrate":10368000,"content_type":"video/mp4"}}]},{"id":"1995688654594081188","full_text":"耍流氓，这个男生无人能敌！论可爱，这个女生名列前茅！ https://t.co/53jBSzr2zN","created_at":"Tue Dec 02 02:57:08 +0000 2025","user":{},"media":[{"type":"video","url":"https://video.twimg.com/ext_tw_video/1995688395482562562/pu/vid/avc1/1280x720/mXyy-y6z7TGAeH3Q.mp4?tag=19","id":"1995688395482562562","video_info":{"bitrate":2176000,"content_type":"video/mp4"}}]},{"id":"1994788272200179733","full_text":"刚刚发生的事：\n\n和宾利哥去酒店，刚洗完澡隔壁传来的骚声却越来越大，那女人浪叫得肆无忌惮，男人撞击的声音又重又急，床板吱吱响个不停，听得我饺子皮一下子就湿透了\n\n然后我忍不住就爬到宾利哥身上了，每一下都顶到最深处，我越do越起劲，屁股使劲往下撞，想把自己操到高潮","created_at":"Sat Nov 29 15:19:20 +0000 2025","user":{},"media":[]},{"id":"1994777600741495204","full_text":"《傻宝受伤缝了6针》\n\n傍晚，傻宝下巴被割伤缝了6针，傻嫂直接晕倒了。\n\n怎么回事儿呢？\n\n傍晚阿姨带着傻宝出去玩。\n傻嫂大姨妈第一天难受，就在家里睡觉休息。\n大概5点半，阿姨回到家，敲我们卧室门。\n傻哥傻嫂出来一看，傻宝脖子和衣领全是血，下巴有很深很长的伤口。 https://t.co/UYDjlB0qdI","created_at":"Sat Nov 29 14:36:55 +0000 2025","user":{},"media":[{"type":"photo","url":"https://pbs.twimg.com/media/G67fmLwbkAI_BSz.jpg","id":"1994777532055654402"}]},{"id":"1994777532487668140","full_text":"日网友恶评中国婴儿惊呆英文圈\n\n自称日本前自卫官（はじめ/元自衛官 在X发了一个中国家庭在餐厅里把宝宝放在旋转餐桌上在他身上放红包的视频，配文“无法和这种文化共存” https://t.co/ktGi5o9yXQ","created_at":"Sat Nov 29 14:36:39 +0000 2025","user":{},"media":[{"type":"photo","url":"https://pbs.twimg.com/media/G67eyOIbkAMN84u.jpg","id":"1994776639339991043"},{"type":"photo","url":"https://pbs.twimg.com/media/G67e0h6bkAEyhfw.jpg","id":"1994776679009718273"},{"type":"photo","url":"https://pbs.twimg.com/media/G67e1v-bAAAPF46.jpg","id":"1994776699964424192"},{"type":"photo","url":"https://pbs.twimg.com/media/G67e2UtaEAA1CAQ.jpg","id":"1994776709825171456"}]},{"id":"1994742582266458564","full_text":"外资车企，被我国新能源汽车卷哭了吗？\n👇 https://t.co/z5Ddv4LNPS","created_at":"Sat Nov 29 12:17:46 +0000 2025","user":{},"media":[{"type":"photo","url":"https://pbs.twimg.com/media/G66_zpAWQAAgjbK.jpg","id":"1994742578873253888"}]},{"id":"1994673811581800521","full_text":"我选的酒店真是绝了哈哈哈 https://t.co/hFPMRrOv7U","created_at":"Sat Nov 29 07:44:30 +0000 2025","user":{},"media":[{"type":"photo","url":"https://pbs.twimg.com/media/G66BQYMa4AAXm52.jpg","id":"1994673803344142336"}]},{"id":"1994589430112522406","full_text":"https://t.co/9zY2dcuQj3","created_at":"Sat Nov 29 02:09:12 +0000 2025","user":{},"media":[{"type":"video","url":"https://video.twimg.com/ext_tw_video/1994589407882694656/pu/vid/avc1/540x958/WPYG_3bnu_rpUiTU.mp4?tag=12","id":"1994589407882694656","video_info":{"bitrate":2176000,"content_type":"video/mp4"}}]},{"id":"1994582869369655524","full_text":"让女人忘不了你的 性技巧  点赞 收藏\n\n第三次进的时候故意只插龟头，在她逼口画圈圈画了30秒，她自己把屁股抬起来求我全插进去…\n男人学会这一招，女生下次绝对主动爬你床上」\n「真正让女人上瘾的抽插节奏：\n前50下又慢又深，每一下都顶到最里面停2秒，再突然狂抽100下不给喘气…","created_at":"Sat Nov 29 01:43:08 +0000 2025","user":{},"media":[]},{"id":"1994582869369655524","full_text":"让女人忘不了你的 性技巧  点赞 收藏\n\n第三次进的时候故意只插龟头，在她逼口画圈圈画了30秒，她自己把屁股抬起来求我全插进去…\n男人学会这一招，女生下次绝对主动爬你床上」\n「真正让女人上瘾的抽插节奏：\n前50下又慢又深，每一下都顶到最里面停2秒，再突然狂抽100下不给喘气…","created_at":"Sat Nov 29 01:43:08 +0000 2025","user":{},"media":[]},{"id":"1994364296349057261","full_text":"好难选啊。😉😉😉😉😉 https://t.co/1kkL6BmC0m","created_at":"Fri Nov 28 11:14:36 +0000 2025","user":{},"media":[{"type":"photo","url":"https://pbs.twimg.com/media/G61nrx9acAEULRH.jpg","id":"1994364211837956097"},{"type":"photo","url":"https://pbs.twimg.com/media/G61ntISacAEKvIf.jpg","id":"1994364235011485697"}]}];
+    </script>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    tweets: [],
+                    loading: true,
+                    error: null
+                }
+            },
+            computed: {
+                totalMedia() {
+                    return this.tweets.reduce((sum, tweet) => {
+                        return sum + (tweet.media ? tweet.media.length : 0);
+                    }, 0);
+                },
+                uniqueAuthors() {
+                    const authors = new Set(this.tweets.map(t => t.user.screen_name));
+                    return authors.size;
+                }
+            },
+            methods: {
+                formatDate(dateString) {
+                    const date = new Date(dateString);
+                    return date.toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                },
+                async loadData() {
+                    try {
+                        let data;
+                        if (window.TWEET_DATA) {
+                            console.log('Using injected data');
+                            data = window.TWEET_DATA;
+                        } else {
+                            console.log('Fetching from API');
+                            const response = await fetch('/api/tweets?limit=50');
+                            if (!response.ok) {
+                                throw new Error(`Failed to load tweets: ${response.status}`);
+                            }
+                            const result = await response.json();
+                            data = result.tweets;
+                        }
+
+                        // Handle both single tweet object and array of tweets
+                        this.tweets = Array.isArray(data) ? data : [data];
+
+                        // Sort by date (newest first)
+                        this.tweets.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+                        this.loading = false;
+                    } catch (err) {
+                        this.error = `Error loading archive: ${err.message}`;
+                        this.loading = false;
+                    }
+                }
+            },
+            mounted() {
+                this.loadData();
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
